@@ -32,3 +32,7 @@ export class UpstreamError extends AppError {
     super(`${service} error: ${reason}`, 502, 'UPSTREAM_ERROR');
   }
 }
+
+export function extractErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : 'unknown error';
+}

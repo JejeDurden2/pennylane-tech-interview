@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
-import { Tool } from '@mistralai/mistralai/models/components/tool.js';
+import { Tool } from '@mistralai/mistralai/models/components';
 import { searchRecipes, getRecipeById } from '../recipe/recipe.service.js';
 import { ToolExecutionError } from '../lib/errors.js';
 
-// Zod schemas for validating LLM-generated parameters
 export const searchRecipesParams = z.object({
   ingredients: z.array(z.string()).optional(),
   maxTime: z.number().int().positive().optional(),

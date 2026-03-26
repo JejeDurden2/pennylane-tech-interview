@@ -7,7 +7,7 @@ async function corsPlugin(app: FastifyInstance): Promise<void> {
   await app.register(cors, {
     origin:
       config.nodeEnv === 'production'
-        ? process.env['CORS_ORIGIN'] ?? false
+        ? config.corsOrigin ?? false
         : 'http://localhost:3000',
     methods: ['GET', 'POST'],
   });

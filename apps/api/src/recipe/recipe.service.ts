@@ -110,7 +110,7 @@ export async function searchRecipes(
       if (match.matched.length === 0) continue;
 
       const simplicity = Math.max(0, 10 - recipe.ingredients.length) / 10;
-      const score = match.coverage * 10 + recipe.ratings * 1 + simplicity * 0.5;
+      const score = match.coverage * 10 + recipe.ratings + simplicity * 0.5;
 
       scored.push({
         recipe,
@@ -125,7 +125,7 @@ export async function searchRecipes(
     // No ingredients filter: all recipe ingredients are "missing" (unmatched)
     const missingIngredients = recipe.ingredients.map(simplifyIngredient);
     const simplicity = Math.max(0, 10 - recipe.ingredients.length) / 10;
-    const score = recipe.ratings * 1 + simplicity * 0.5;
+    const score = recipe.ratings + simplicity * 0.5;
 
     scored.push({
       recipe,
@@ -150,7 +150,7 @@ export async function searchRecipes(
     category: s.recipe.category,
     totalTime: formatTotalTime(s.recipe.cookTime, s.recipe.prepTime),
     rating: s.recipe.ratings,
-    matchedIngredients: s.matchedIngredients.map(simplifyIngredient),
+    matchedIngredients: s.matchedIngredients,
     missingIngredients: s.missingIngredients,
     coverage: Math.round(s.coverage * 100) / 100,
   }));

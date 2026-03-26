@@ -6,4 +6,5 @@ export {
   ValidationError,
   ToolExecutionError,
   UpstreamError,
+  extractErrorMessage,
 } from './errors.js';
