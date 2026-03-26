@@ -1,0 +1,23 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Recipe {
+  id          Int      @id @default(autoincrement())
+  title       String
+  cookTime    Int      @map("cook_time")
+  prepTime    Int      @map("prep_time")
+  ingredients String[]
+  ratings     Float
+  cuisine     String   @default("")
+  category    String   @default("")
+  author      String   @default("")
+  image       String   @default("")
+
+  @@map("recipes")
+}
