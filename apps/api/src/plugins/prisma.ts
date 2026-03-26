@@ -1,6 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.js';
 import fp from 'fastify-plugin';
+import { config } from '../lib/config.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -9,7 +11,8 @@ declare module 'fastify' {
 }
 
 async function prismaPlugin(app: FastifyInstance): Promise<void> {
-  const prisma = new PrismaClient();
+  const adapter = new PrismaPg({ connectionString: config.databaseUrl });
+  const prisma = new PrismaClient({ adapter });
 
   await prisma.$connect();
   app.log.info('prisma connected');

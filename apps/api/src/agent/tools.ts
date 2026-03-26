@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { Tool } from '@mistralai/mistralai/models/components/tool.js';
 import { searchRecipes, getRecipeById } from '../recipe/recipe.service.js';

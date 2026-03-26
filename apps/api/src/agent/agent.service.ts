@@ -1,6 +1,6 @@
 import { Mistral } from '@mistralai/mistralai';
-import { Messages } from '@mistralai/mistralai/models/components/chatcompletionrequest.js';
-import { PrismaClient } from '@prisma/client';
+import { ChatCompletionRequestMessage } from '@mistralai/mistralai/models/components/chatcompletionrequest.js';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { config } from '../lib/config.js';
 import { UpstreamError } from '../lib/errors.js';
@@ -23,7 +23,7 @@ export async function runAgent(
   const context = getOrCreateSession(sessionId);
   const client = new Mistral({ apiKey: config.mistralApiKey });
 
-  const messages: Messages[] = [
+  const messages: ChatCompletionRequestMessage[] = [
     { role: 'system', content: buildSystemPrompt(context) },
     { role: 'user', content: message },
   ];

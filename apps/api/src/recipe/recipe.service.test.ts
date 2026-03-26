@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { searchRecipes, getRecipeById } from './recipe.service.js';
 import { NotFoundError } from '../lib/errors.js';

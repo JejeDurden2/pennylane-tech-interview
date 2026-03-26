@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { runAgent } from '../agent/index.js';
 import { ChatBody, ChatResponseType } from './chat.types.js';

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { SearchResponse, SearchResult } from '../recipe/recipe.types.js';
 import { UpstreamError } from '../lib/errors.js';
@@ -11,11 +11,13 @@ const mockChatComplete = vi.fn();
 const mockExecuteTool = vi.fn();
 
 vi.mock('@mistralai/mistralai', () => ({
-  Mistral: vi.fn().mockImplementation(() => ({
-    chat: {
-      complete: mockChatComplete,
-    },
-  })),
+  Mistral: vi.fn().mockImplementation(function () {
+    return {
+      chat: {
+        complete: mockChatComplete,
+      },
+    };
+  }),
 }));
 
 vi.mock('../lib/config.js', () => ({

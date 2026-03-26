@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma, Recipe } from '@prisma/client';
+import { PrismaClient, Prisma, Recipe } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { simplifyIngredient } from './ingredient-utils.js';
 import { SearchParams, SearchResult, SearchResponse } from './recipe.types.js';
@@ -103,31 +103,35 @@ export async function searchRecipes(
   const scored: ScoredResult[] = [];
 
   for (const recipe of recipes) {
-    let matchedIngredients: string[] = [];
-    let missingIngredients: string[] = [];
-    let coverage = 0;
-
     if (hasIngredients) {
       const match = computeIngredientMatch(recipe.ingredients, ingredients);
-      matchedIngredients = match.matched;
-      missingIngredients = match.missing;
-      coverage = match.coverage;
 
       // Skip recipes with zero matches when user provided ingredients
-      if (matchedIngredients.length === 0) continue;
-    } else {
-      // No ingredients filter: all recipe ingredients are "missing" (unmatched)
-      missingIngredients = recipe.ingredients.map(simplifyIngredient);
+      if (match.matched.length === 0) continue;
+
+      const simplicity = Math.max(0, 10 - recipe.ingredients.length) / 10;
+      const score = match.coverage * 10 + recipe.ratings * 1 + simplicity * 0.5;
+
+      scored.push({
+        recipe,
+        matchedIngredients: match.matched,
+        missingIngredients: match.missing,
+        coverage: match.coverage,
+        score,
+      });
+      continue;
     }
 
+    // No ingredients filter: all recipe ingredients are "missing" (unmatched)
+    const missingIngredients = recipe.ingredients.map(simplifyIngredient);
     const simplicity = Math.max(0, 10 - recipe.ingredients.length) / 10;
-    const score = coverage * 10 + recipe.ratings * 1 + simplicity * 0.5;
+    const score = recipe.ratings * 1 + simplicity * 0.5;
 
     scored.push({
       recipe,
-      matchedIngredients,
+      matchedIngredients: [],
       missingIngredients,
-      coverage,
+      coverage: 0,
       score,
     });
   }
