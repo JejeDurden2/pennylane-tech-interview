@@ -37,6 +37,7 @@ export function ChatPage() {
           id: crypto.randomUUID(),
           role: 'assistant',
           content: response.reply,
+          recipes: response.recipes,
         };
         setMessages((prev) => [...prev, assistantMessage]);
       } catch (error) {
