@@ -1,6 +1,9 @@
 import Fastify from 'fastify';
 import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';
+import { registerPlugins } from './plugins/index.js';
+import { chatRoutes } from './chat/index.js';
+import { recipeRoutes } from './recipe/index.js';
 
 const app = Fastify({ logger });
 
@@ -10,6 +13,9 @@ app.get('/health', async () => {
 
 const start = async () => {
   try {
+    await registerPlugins(app);
+    await app.register(chatRoutes);
+    await app.register(recipeRoutes);
     await app.listen({ port: config.port, host: '::' });
   } catch (err) {
     app.log.error(err);

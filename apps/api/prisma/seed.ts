@@ -7,12 +7,45 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const prisma = new PrismaClient();
 
+interface RawRecipe {
+  title: string;
+  cook_time: number;
+  prep_time: number;
+  ingredients: string[];
+  ratings: number;
+  cuisine: string;
+  category: string;
+  author: string;
+  image: string;
+}
+
 async function main() {
   const filePath = resolve(__dirname, '../../recipes-en.json');
   const raw = await readFile(filePath, 'utf-8');
-  const recipes = JSON.parse(raw) as Array<Record<string, unknown>>;
+  const recipes = JSON.parse(raw) as RawRecipe[];
 
-  console.info(`Loaded ${recipes.length} recipes from JSON. Seed logic not yet implemented.`);
+  console.info(`Loaded ${recipes.length} recipes from JSON. Seeding...`);
+
+  const BATCH_SIZE = 500;
+
+  for (let i = 0; i < recipes.length; i += BATCH_SIZE) {
+    const batch = recipes.slice(i, i + BATCH_SIZE).map((r) => ({
+      title: r.title,
+      cookTime: r.cook_time > 0 ? r.cook_time : null,
+      prepTime: r.prep_time > 0 ? r.prep_time : null,
+      ingredients: r.ingredients,
+      ratings: r.ratings,
+      cuisine: r.cuisine ?? '',
+      category: r.category ?? '',
+      author: r.author ?? '',
+      image: r.image ?? '',
+    }));
+
+    await prisma.recipe.createMany({ data: batch });
+    console.info(`  Seeded ${Math.min(i + BATCH_SIZE, recipes.length)} / ${recipes.length}`);
+  }
+
+  console.info('Seeding complete.');
 }
 
 main()

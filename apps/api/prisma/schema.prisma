@@ -10,8 +10,8 @@ datasource db {
 model Recipe {
   id          Int      @id @default(autoincrement())
   title       String
-  cookTime    Int      @map("cook_time")
-  prepTime    Int      @map("prep_time")
+  cookTime    Int?     @map("cook_time")
+  prepTime    Int?     @map("prep_time")
   ingredients String[]
   ratings     Float
   cuisine     String   @default("")
