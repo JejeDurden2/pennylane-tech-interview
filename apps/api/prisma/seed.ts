@@ -23,7 +23,7 @@ interface RawRecipe {
 }
 
 async function main() {
-  const filePath = resolve(__dirname, '../../recipes-en.json');
+  const filePath = resolve(__dirname, '../../../recipes-en.json');
   const raw = await readFile(filePath, 'utf-8');
   const recipes = JSON.parse(raw) as RawRecipe[];
 
