@@ -4,7 +4,7 @@ import { simplifyIngredient } from './ingredient-utils.js';
 import { SearchParams, SearchResult, SearchResponse } from './recipe.types.js';
 import { NotFoundError } from '../lib/errors.js';
 
-const POOL_CEILING = 200;
+const POOL_CEILING = 500;
 const DEFAULT_MAX_RESULTS = 15;
 
 interface ScoredResult {
@@ -91,7 +91,6 @@ export async function searchRecipes(
   // Post-filter for maxTime (precise: cookTime + prepTime <= maxTime)
   if (maxTime !== undefined) {
     recipes = recipes.filter((r) => {
-      // We already filtered nulls in the Prisma query, but TS needs the check
       if (r.cookTime === null || r.prepTime === null) return false;
       return r.cookTime + r.prepTime <= maxTime;
     });

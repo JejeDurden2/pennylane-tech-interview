@@ -19,5 +19,7 @@ model Recipe {
   author      String   @default("")
   image       String   @default("")
 
+  @@index([category, ratings(sort: Desc)])
+  @@index([ratings(sort: Desc)])
   @@map("recipes")
 }

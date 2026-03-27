@@ -317,7 +317,7 @@ describe('searchRecipes', () => {
     expect(found.coverage).toBe(0.5);
   });
 
-  it('pre-computes totalTime — "15 min" for known times, "time not specified" for null', async () => {
+  it('pre-computes totalTime — "25 min" for known times, "time not specified" for null', async () => {
     const knownTime = makeRecipe({
       id: 1,
       title: 'Quick Rice',

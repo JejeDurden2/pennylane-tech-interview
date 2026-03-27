@@ -26,6 +26,13 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
           <Star className="size-3.5 fill-amber-400 text-amber-400" />
           {recipe.rating.toFixed(1)}
         </span>
+        {recipe.coverage > 0 && (
+          <span
+            className={`flex items-center gap-1 ${recipe.coverage >= 0.8 ? 'text-emerald-600' : ''}`}
+          >
+            {Math.round(recipe.coverage * 100)}% match
+          </span>
+        )}
       </div>
 
       {recipe.matchedIngredients.length > 0 && (
