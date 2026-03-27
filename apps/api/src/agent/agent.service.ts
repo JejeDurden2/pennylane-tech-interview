@@ -7,7 +7,7 @@ import { UpstreamError, extractErrorMessage } from '../lib/errors.js';
 import { SearchResponse } from '../recipe/recipe.types.js';
 import { AgentResponse, ConversationContext } from './agent.types.js';
 import { getOrCreateSession } from './session.js';
-import { toolDefinitions, executeTool } from './tools.js';
+import { toolDefinitions, executeTool, updateContextParams } from './tools.js';
 import { buildSystemPrompt } from './system-prompt.js';
 
 const MAX_TOOL_CALLS = 3;
@@ -46,11 +46,18 @@ function buildResponse(
 ): AgentResponse {
   if (lastSearchResponse) {
     context.lastRecipePool = lastSearchResponse.results;
+    context.shownRecipeIds = [];
   }
-  return {
-    reply,
-    recipes: lastSearchResponse?.results.slice(0, TOP_RECIPES) ?? context.lastRecipePool.slice(0, TOP_RECIPES),
-  };
+
+  const excluded = new Set([...context.shownRecipeIds, ...context.rejectedRecipeIds]);
+  const available = context.lastRecipePool.filter((r) => !excluded.has(r.id));
+  const nextBatch = available.slice(0, TOP_RECIPES);
+
+  for (const r of nextBatch) {
+    context.shownRecipeIds.push(r.id);
+  }
+
+  return { reply, recipes: nextBatch };
 }
 
 export async function runAgent(
@@ -109,23 +116,63 @@ export async function runAgent(
       }
 
       let result: unknown = null;
-      let retries = 0;
 
-      while (retries <= MAX_RETRIES) {
-        try {
-          result = await executeTool(toolName, rawParams, prisma, log);
-
-          if (toolName === 'search_recipes' && result !== null) {
-            lastSearchResponse = result as SearchResponse; // executeTool returns SearchResponse for this tool
+      if (toolName === 'update_context') {
+        const params = updateContextParams.parse(rawParams);
+        log.info({ tool: toolName, params }, 'updating context');
+        if (params.rejectRecipeIds) {
+          for (const id of params.rejectRecipeIds) {
+            if (!context.rejectedRecipeIds.includes(id)) {
+              context.rejectedRecipeIds.push(id);
+            }
           }
-          break;
-        } catch (err) {
-          retries++;
-          const msg = extractErrorMessage(err);
-          log.warn({ toolName, retries, err: msg }, 'tool execution failed');
+        }
+        if (params.clearIngredients) {
+          context.ingredients = [];
+          context.constraints = {};
+          context.rejectedRecipeIds = [];
+          context.shownRecipeIds = [];
+          context.lastRecipePool = [];
+        }
+        result = { acknowledged: true };
+      } else {
+        let retries = 0;
 
-          if (retries > MAX_RETRIES) {
-            result = { error: `Tool ${toolName} failed: ${msg}` };
+        while (retries <= MAX_RETRIES) {
+          try {
+            result = await executeTool(toolName, rawParams, prisma, log);
+
+            if (toolName === 'search_recipes' && result !== null) {
+              lastSearchResponse = result as SearchResponse;
+
+              const params = rawParams as Record<string, unknown>;
+              if (Array.isArray(params.ingredients)) {
+                for (const ing of params.ingredients) {
+                  const lower = String(ing).toLowerCase();
+                  if (!context.ingredients.includes(lower)) {
+                    context.ingredients.push(lower);
+                  }
+                }
+              }
+              if (typeof params.maxTime === 'number') {
+                context.constraints.maxTime = params.maxTime;
+              }
+              if (typeof params.category === 'string') {
+                context.constraints.category = params.category;
+              }
+              if (typeof params.minRating === 'number') {
+                context.constraints.minRating = params.minRating;
+              }
+            }
+            break;
+          } catch (err) {
+            retries++;
+            const msg = extractErrorMessage(err);
+            log.warn({ toolName, retries, err: msg }, 'tool execution failed');
+
+            if (retries > MAX_RETRIES) {
+              result = { error: `Tool ${toolName} failed: ${msg}` };
+            }
           }
         }
       }

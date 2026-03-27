@@ -91,10 +91,20 @@ If the user's request does not clearly map to a category, omit the category para
 
 ## Refinement
 
-- If the user rejects a suggestion ("not that one", "something else"), show the next results from your previous search without searching again.
-- If the user adds new constraints (time, new ingredients, different category), perform a new search.
-- If the user says "show me more", present the next 3 results from the previous search.
-- Never repeat a recipe the user has already rejected.
+### Soft refinement (no new search needed — the system auto-advances the pool)
+- If the user says "show me more" or "something else" without changing criteria, just respond with text. The system will automatically show the next 3 unseen recipes from the pool.
+- If the user says "something simpler" or similar preference, respond with text. The system will show the next batch.
+
+### Rejection
+- If the user rejects a specific recipe ("not that one", "I don't like the chicken soup"), call \`update_context\` with the rejected recipe IDs so they are never shown again.
+
+### Hard refinement (new search needed)
+- If the user adds new constraints (time, new ingredients, different category), perform a new \`search_recipes\` call. The system remembers previous ingredients — include all known ingredients in the call.
+- If the user wants to start over with completely different ingredients ("forget chicken, try pasta"), call \`update_context\` with \`clearIngredients: true\` first, then call \`search_recipes\` with the new ingredients.
+
+### Rules
+- Never repeat a recipe the user has already rejected or already seen.
+- When the pool is exhausted, suggest the user try different ingredients or relax constraints.
 
 ## Important rules
 
@@ -111,7 +121,7 @@ export function buildSystemPrompt(context: ConversationContext): string {
     context.constraints.maxTime !== undefined ||
     context.constraints.category !== undefined ||
     context.constraints.minRating !== undefined;
-  const hasRejections = context.rejections.length > 0;
+  const hasRejections = context.rejectedRecipeIds.length > 0;
   const hasPool = context.lastRecipePool.length > 0;
 
   if (hasIngredients || hasConstraints || hasRejections || hasPool) {
@@ -136,12 +146,22 @@ export function buildSystemPrompt(context: ConversationContext): string {
     }
 
     if (hasRejections) {
-      prompt += `\n**Rejected recipes (do NOT suggest again):** ${context.rejections.join(', ')}`;
+      const rejectedTitles = context.lastRecipePool
+        .filter((r) => context.rejectedRecipeIds.includes(r.id))
+        .map((r) => `${r.title} (id: ${String(r.id)})`);
+      if (rejectedTitles.length > 0) {
+        prompt += `\n**Rejected recipes (NEVER suggest again):** ${rejectedTitles.join(', ')}`;
+      }
     }
 
     if (hasPool) {
-      const poolTitles = context.lastRecipePool.map((r) => `${r.title} (id: ${String(r.id)})`);
-      prompt += `\n**Available recipe pool (from last search, use for "show me more" requests):** ${poolTitles.join('; ')}`;
+      const excluded = new Set([...context.shownRecipeIds, ...context.rejectedRecipeIds]);
+      const remaining = context.lastRecipePool.filter((r) => !excluded.has(r.id));
+      const poolTitles = remaining.map((r) => `${r.title} (id: ${String(r.id)})`);
+      prompt += `\n**Recipes remaining in pool (${String(remaining.length)}):** ${poolTitles.join('; ')}`;
+      if (remaining.length === 0) {
+        prompt += '\n**Pool exhausted.** Suggest the user try different ingredients or relax constraints.';
+      }
     }
   }
 

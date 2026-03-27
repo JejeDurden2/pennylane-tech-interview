@@ -85,11 +85,41 @@ const mockSearchResults: SearchResult[] = [
     missingIngredients: ['egg', 'soy sauce'],
     coverage: 0.25,
   },
+  {
+    id: 4,
+    title: 'Chicken Stir Fry',
+    category: 'Asian',
+    totalTime: '30 min',
+    rating: 3.8,
+    matchedIngredients: ['chicken'],
+    missingIngredients: ['bell pepper', 'soy sauce'],
+    coverage: 0.2,
+  },
+  {
+    id: 5,
+    title: 'Rice Pudding',
+    category: 'Dessert',
+    totalTime: '60 min',
+    rating: 3.5,
+    matchedIngredients: ['rice'],
+    missingIngredients: ['milk', 'sugar'],
+    coverage: 0.15,
+  },
+  {
+    id: 6,
+    title: 'Egg Fried Rice',
+    category: 'Asian',
+    totalTime: '15 min',
+    rating: 3.2,
+    matchedIngredients: ['rice'],
+    missingIngredients: ['egg'],
+    coverage: 0.1,
+  },
 ];
 
 const mockSearchResponse: SearchResponse = {
   results: mockSearchResults,
-  totalMatches: 3,
+  totalMatches: 6,
 };
 
 function makeTextResponse(content: string): ChatCompletionResponse {
@@ -344,6 +374,7 @@ describe('runAgent', () => {
     mockChatComplete.mockResolvedValueOnce(
       makeToolCallResponse('search_recipes', {
         ingredients: ['tomato', 'basil'],
+        maxTime: 30,
       }),
     );
 
@@ -359,6 +390,164 @@ describe('runAgent', () => {
 
     const context = getOrCreateSession(sessionId);
     expect(context.lastRecipePool).toEqual(mockSearchResults);
-    expect(context.lastRecipePool).toHaveLength(3);
+    expect(context.lastRecipePool).toHaveLength(6);
+    expect(context.ingredients).toEqual(['tomato', 'basil']);
+    expect(context.constraints.maxTime).toBe(30);
+    expect(context.shownRecipeIds).toEqual([1, 2, 3]);
+  });
+
+  it('advances pool on soft refinement (show me more)', async () => {
+    const { getOrCreateSession } = await import('./session.js');
+    const runAgent = await importRunAgent();
+
+    const sessionId = 'session-8';
+
+    // First message: search
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', {
+        ingredients: ['chicken', 'rice'],
+      }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are some recipes!'),
+    );
+
+    const result1 = await runAgent('I have chicken and rice', sessionId, mockPrisma, mockLog);
+    expect(result1.recipes.map((r) => r.id)).toEqual([1, 2, 3]);
+
+    // Second message: show more (no tool call)
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are more options!'),
+    );
+
+    const result2 = await runAgent('Show me more', sessionId, mockPrisma, mockLog);
+    expect(result2.recipes.map((r) => r.id)).toEqual([4, 5, 6]);
+
+    const context = getOrCreateSession(sessionId);
+    expect(context.shownRecipeIds).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('excludes rejected recipes from results', async () => {
+    const { getOrCreateSession } = await import('./session.js');
+    const runAgent = await importRunAgent();
+
+    const sessionId = 'session-9';
+
+    // First message: search
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', {
+        ingredients: ['chicken'],
+      }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are some recipes!'),
+    );
+
+    await runAgent('I have chicken', sessionId, mockPrisma, mockLog);
+
+    // Second message: reject recipe 4, then LLM responds
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('update_context', {
+        rejectRecipeIds: [4],
+      }),
+    );
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Got it, here are different options!'),
+    );
+
+    const result2 = await runAgent('Not the stir fry', sessionId, mockPrisma, mockLog);
+
+    // Should skip recipe 4 (rejected) and show 5, 6
+    expect(result2.recipes.map((r) => r.id)).not.toContain(4);
+    // update_context is handled inline, not via executeTool
+    expect(mockExecuteTool).not.toHaveBeenCalledWith(
+      'update_context',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    // Verify rejection was persisted in context
+    const context = getOrCreateSession(sessionId);
+    expect(context.rejectedRecipeIds).toContain(4);
+  });
+
+  it('accumulates ingredients across searches', async () => {
+    const { getOrCreateSession } = await import('./session.js');
+    const runAgent = await importRunAgent();
+
+    const sessionId = 'session-10';
+
+    // First search: chicken
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', {
+        ingredients: ['chicken'],
+      }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are chicken recipes!'),
+    );
+
+    await runAgent('I have chicken', sessionId, mockPrisma, mockLog);
+
+    // Second search: adds garlic
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', {
+        ingredients: ['chicken', 'garlic'],
+      }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Updated results with garlic!'),
+    );
+
+    await runAgent('I also have garlic', sessionId, mockPrisma, mockLog);
+
+    const context = getOrCreateSession(sessionId);
+    expect(context.ingredients).toEqual(['chicken', 'garlic']);
+  });
+
+  it('clears context with clearIngredients', async () => {
+    const { getOrCreateSession } = await import('./session.js');
+    const runAgent = await importRunAgent();
+
+    const sessionId = 'session-11';
+
+    // Pre-populate context via a search
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', {
+        ingredients: ['chicken'],
+        category: 'Asian Recipes',
+      }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are chicken recipes!'),
+    );
+
+    await runAgent('I have chicken', sessionId, mockPrisma, mockLog);
+
+    const contextBefore = getOrCreateSession(sessionId);
+    expect(contextBefore.ingredients).toEqual(['chicken']);
+
+    // Clear and search with pasta
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('update_context', { clearIngredients: true }),
+    );
+    mockChatComplete.mockResolvedValueOnce(
+      makeToolCallResponse('search_recipes', { ingredients: ['pasta'] }),
+    );
+    mockExecuteTool.mockResolvedValueOnce(mockSearchResponse);
+    mockChatComplete.mockResolvedValueOnce(
+      makeTextResponse('Here are pasta recipes!'),
+    );
+
+    await runAgent('Forget chicken, try pasta', sessionId, mockPrisma, mockLog);
+
+    const contextAfter = getOrCreateSession(sessionId);
+    expect(contextAfter.ingredients).toEqual(['pasta']);
+    expect(contextAfter.constraints).toEqual({});
   });
 });

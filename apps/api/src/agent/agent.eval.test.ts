@@ -19,7 +19,8 @@ const MODEL = 'mistral-small-latest';
 const emptyContext: ConversationContext = {
   ingredients: [],
   constraints: {},
-  rejections: [],
+  rejectedRecipeIds: [],
+  shownRecipeIds: [],
   lastRecipePool: [],
 };
 

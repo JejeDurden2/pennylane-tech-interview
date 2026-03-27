@@ -7,7 +7,8 @@ export interface ConversationContext {
     category?: string;
     minRating?: number;
   };
-  rejections: string[];
+  rejectedRecipeIds: number[];
+  shownRecipeIds: number[];
   lastRecipePool: SearchResult[];
 }
 

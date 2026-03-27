@@ -17,6 +17,11 @@ export const getRecipeDetailsParams = z.object({
   recipeId: z.number().int().positive(),
 });
 
+export const updateContextParams = z.object({
+  rejectRecipeIds: z.array(z.number().int()).optional(),
+  clearIngredients: z.boolean().optional(),
+});
+
 // Mistral tool definitions (JSON Schema format)
 export const toolDefinitions: Tool[] = [
   {
@@ -67,6 +72,28 @@ export const toolDefinitions: Tool[] = [
           },
         },
         required: ['recipeId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_context',
+      description:
+        'Update conversation context: reject recipes the user does not want, or clear ingredients to start over. Call this when the user rejects specific recipes or wants to reset.',
+      parameters: {
+        type: 'object',
+        properties: {
+          rejectRecipeIds: {
+            type: 'array',
+            items: { type: 'integer' },
+            description: 'Recipe IDs the user has rejected (will never be shown again)',
+          },
+          clearIngredients: {
+            type: 'boolean',
+            description: 'Set to true to clear all previously accumulated ingredients and constraints (for full resets like "forget chicken, try pasta")',
+          },
+        },
       },
     },
   },

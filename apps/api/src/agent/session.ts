@@ -29,7 +29,8 @@ export function getOrCreateSession(sessionId: string): ConversationContext {
   const context: ConversationContext = {
     ingredients: [],
     constraints: {},
-    rejections: [],
+    rejectedRecipeIds: [],
+    shownRecipeIds: [],
     lastRecipePool: [],
   };
   sessions.set(sessionId, { context, lastAccessedAt: Date.now() });
