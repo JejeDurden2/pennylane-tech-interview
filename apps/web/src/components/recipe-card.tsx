@@ -1,5 +1,8 @@
 import { Clock, Star, Check, CircleAlert } from 'lucide-react';
 import type { SearchResult } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+const HIGH_COVERAGE_THRESHOLD = 0.8;
 
 interface RecipeCardProps {
   recipe: SearchResult;
@@ -28,7 +31,10 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
         </span>
         {recipe.coverage > 0 && (
           <span
-            className={`flex items-center gap-1 ${recipe.coverage >= 0.8 ? 'text-emerald-600' : ''}`}
+            className={cn(
+              'flex items-center gap-1',
+              recipe.coverage >= HIGH_COVERAGE_THRESHOLD && 'text-emerald-600',
+            )}
           >
             {Math.round(recipe.coverage * 100)}% match
           </span>

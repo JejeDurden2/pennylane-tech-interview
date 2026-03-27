@@ -1,4 +1,4 @@
-import { ConversationContext } from './agent.types.js';
+import { ConversationContext, getAvailablePool } from './agent.types.js';
 
 const COMMON_CATEGORIES = [
   'Chicken Recipes',
@@ -155,8 +155,7 @@ export function buildSystemPrompt(context: ConversationContext): string {
     }
 
     if (hasPool) {
-      const excluded = new Set([...context.shownRecipeIds, ...context.rejectedRecipeIds]);
-      const remaining = context.lastRecipePool.filter((r) => !excluded.has(r.id));
+      const remaining = getAvailablePool(context);
       const poolTitles = remaining.map((r) => `${r.title} (id: ${String(r.id)})`);
       prompt += `\n**Recipes remaining in pool (${String(remaining.length)}):** ${poolTitles.join('; ')}`;
       if (remaining.length === 0) {

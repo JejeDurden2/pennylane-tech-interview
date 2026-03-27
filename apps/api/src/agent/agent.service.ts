@@ -5,9 +5,9 @@ import { FastifyBaseLogger } from 'fastify';
 import { config } from '../lib/config.js';
 import { UpstreamError, extractErrorMessage } from '../lib/errors.js';
 import { SearchResponse } from '../recipe/recipe.types.js';
-import { AgentResponse, ConversationContext } from './agent.types.js';
+import { AgentResponse, ConversationContext, getAvailablePool } from './agent.types.js';
 import { getOrCreateSession } from './session.js';
-import { toolDefinitions, executeTool, updateContextParams } from './tools.js';
+import { toolDefinitions, executeTool, searchRecipesParams, updateContextParams } from './tools.js';
 import { buildSystemPrompt } from './system-prompt.js';
 
 const MAX_TOOL_CALLS = 3;
@@ -39,18 +39,18 @@ function extractContent(content: unknown): string {
   return typeof content === 'string' ? content : '';
 }
 
-function buildResponse(
+/** Updates pool/shown state in context and returns the next batch of recipes. */
+function advancePoolAndBuildResponse(
   reply: string,
   lastSearchResponse: SearchResponse | null,
   context: ConversationContext,
 ): AgentResponse {
   if (lastSearchResponse) {
     context.lastRecipePool = lastSearchResponse.results;
-    context.shownRecipeIds = [];
+    context.shownRecipeIds = []; // New pool — reset shown tracking
   }
 
-  const excluded = new Set([...context.shownRecipeIds, ...context.rejectedRecipeIds]);
-  const available = context.lastRecipePool.filter((r) => !excluded.has(r.id));
+  const available = getAvailablePool(context);
   const nextBatch = available.slice(0, TOP_RECIPES);
 
   for (const r of nextBatch) {
@@ -88,7 +88,7 @@ export async function runAgent(
     const toolCalls = assistantMessage.toolCalls;
 
     if (!toolCalls || toolCalls.length === 0) {
-      return buildResponse(extractContent(assistantMessage.content), lastSearchResponse, context);
+      return advancePoolAndBuildResponse(extractContent(assistantMessage.content), lastSearchResponse, context);
     }
 
     messages.push({
@@ -108,7 +108,8 @@ export async function runAgent(
       if (typeof args === 'string') {
         try {
           rawParams = JSON.parse(args);
-        } catch {
+        } catch (err) {
+          log.warn({ toolName, args, err: extractErrorMessage(err) }, 'malformed tool arguments JSON');
           rawParams = {};
         }
       } else {
@@ -117,6 +118,8 @@ export async function runAgent(
 
       let result: unknown = null;
 
+      // update_context is handled inline (not via executeTool) because it mutates
+      // session state only — no DB or external calls, no retry logic needed.
       if (toolName === 'update_context') {
         const params = updateContextParams.parse(rawParams);
         log.info({ tool: toolName, params }, 'updating context');
@@ -143,24 +146,23 @@ export async function runAgent(
             result = await executeTool(toolName, rawParams, prisma, log);
 
             if (toolName === 'search_recipes' && result !== null) {
-              lastSearchResponse = result as SearchResponse;
-
-              const params = rawParams as Record<string, unknown>;
-              if (Array.isArray(params.ingredients)) {
+              lastSearchResponse = result as SearchResponse; // executeTool returns SearchResponse for this tool
+              const params = searchRecipesParams.parse(rawParams);
+              if (params.ingredients) {
                 for (const ing of params.ingredients) {
-                  const lower = String(ing).toLowerCase();
+                  const lower = ing.toLowerCase();
                   if (!context.ingredients.includes(lower)) {
                     context.ingredients.push(lower);
                   }
                 }
               }
-              if (typeof params.maxTime === 'number') {
+              if (params.maxTime !== undefined) {
                 context.constraints.maxTime = params.maxTime;
               }
-              if (typeof params.category === 'string') {
+              if (params.category !== undefined) {
                 context.constraints.category = params.category;
               }
-              if (typeof params.minRating === 'number') {
+              if (params.minRating !== undefined) {
                 context.constraints.minRating = params.minRating;
               }
             }
@@ -194,5 +196,5 @@ export async function runAgent(
     ? finalContent
     : "I couldn't find recipes matching that — could you rephrase?";
 
-  return buildResponse(replyText, lastSearchResponse, context);
+  return advancePoolAndBuildResponse(replyText, lastSearchResponse, context);
 }

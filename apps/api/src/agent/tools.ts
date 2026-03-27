@@ -22,7 +22,6 @@ export const updateContextParams = z.object({
   clearIngredients: z.boolean().optional(),
 });
 
-// Mistral tool definitions (JSON Schema format)
 export const toolDefinitions: Tool[] = [
   {
     type: 'function',
@@ -99,22 +98,21 @@ export const toolDefinitions: Tool[] = [
   },
 ];
 
-// Tool execution — validates LLM params with Zod, then calls the service layer
 export async function executeTool(
   toolName: string,
   rawParams: unknown,
   prisma: PrismaClient,
   log: FastifyBaseLogger,
 ): Promise<unknown> {
+  log.info({ tool: toolName, params: rawParams }, 'executing tool');
+
   switch (toolName) {
     case 'search_recipes': {
       const params = searchRecipesParams.parse(rawParams);
-      log.info({ tool: toolName, params }, 'executing tool');
       return searchRecipes(params, prisma, log);
     }
     case 'get_recipe_details': {
       const params = getRecipeDetailsParams.parse(rawParams);
-      log.info({ tool: toolName, params }, 'executing tool');
       return getRecipeById(params.recipeId, prisma, log);
     }
     default:
