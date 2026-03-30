@@ -18,4 +18,4 @@ export const config = {
   nodeEnv: parsed.NODE_ENV,
   logLevel: parsed.LOG_LEVEL,
   corsOrigin: parsed.CORS_ORIGIN,
-} as const;
+};

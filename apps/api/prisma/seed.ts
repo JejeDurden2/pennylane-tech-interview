@@ -16,7 +16,6 @@ interface RawRecipe {
   prep_time: number;
   ingredients: string[];
   ratings: number;
-  cuisine: string;
   category: string;
   author: string;
   image: string;
@@ -38,7 +37,6 @@ async function main() {
       prepTime: r.prep_time > 0 ? r.prep_time : null,
       ingredients: r.ingredients,
       ratings: r.ratings,
-      cuisine: r.cuisine ?? '',
       category: r.category ?? '',
       author: r.author ?? '',
       image: r.image ?? '',

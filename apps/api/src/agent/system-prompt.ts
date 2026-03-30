@@ -1,58 +1,5 @@
 import { ConversationContext, getAvailablePool } from './agent.types.js';
 
-const COMMON_CATEGORIES = [
-  'Chicken Recipes',
-  'Pasta Recipes',
-  'Dessert Recipes',
-  'Soup Recipes',
-  'Salad Recipes',
-  'Bread Recipes',
-  'Cake Recipes',
-  'Cookie Recipes',
-  'Pie Recipes',
-  'Seafood Recipes',
-  'Beef Recipes',
-  'Pork Recipes',
-  'Vegetarian Recipes',
-  'Vegan Recipes',
-  'Breakfast Recipes',
-  'Lunch Recipes',
-  'Dinner Recipes',
-  'Side Dish Recipes',
-  'Mexican Recipes',
-  'Asian Recipes',
-  'Italian Recipes',
-  'Indian Recipes',
-  'Chinese Recipes',
-  'Japanese Recipes',
-  'Thai Recipes',
-  'French Recipes',
-  'Mediterranean Recipes',
-  'Greek Recipes',
-  'Korean Recipes',
-  'BBQ & Grilling Recipes',
-  'Slow Cooker Recipes',
-  'Casserole Recipes',
-  'Stew Recipes',
-  'Sandwich Recipes',
-  'Appetizer Recipes',
-  'Snack Recipes',
-  'Drink Recipes',
-  'Smoothie Recipes',
-  'Rice Recipes',
-  'Bean Recipes',
-  'Egg Recipes',
-  'Potato Recipes',
-  'Shrimp Recipes',
-  'Fish Recipes',
-  'Lamb Recipes',
-  'Turkey Recipes',
-  'Sauce Recipes',
-  'Dip Recipes',
-  'Healthy Recipes',
-  'Quick Recipes',
-];
-
 const BASE_PROMPT = `You are a friendly and knowledgeable recipe search assistant. Your job is to help users find recipes from a database of 10,000 recipes based on the ingredients they have at home.
 
 ## Your behavior
@@ -81,13 +28,6 @@ Search the recipe database. Use this when:
 Get full details for a specific recipe. Use this when:
 - The user asks for more information about a specific recipe
 - The user wants to see the full ingredient list with quantities
-
-## Categories
-
-When the user mentions a cuisine or recipe type, map it to one of these categories for the \`category\` parameter:
-${COMMON_CATEGORIES.map((c) => `- ${c}`).join('\n')}
-
-If the user's request does not clearly map to a category, omit the category parameter and search by ingredients only.
 
 ## Refinement
 

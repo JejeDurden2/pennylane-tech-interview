@@ -1,9 +1,10 @@
 import { FastifyInstance } from 'fastify';
-import { ChatBodySchema, ChatResponseSchema, ChatBody } from './chat.types.js';
+import { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { ChatBodySchema, ChatResponseSchema } from './chat.types.js';
 import { handleMessage } from './chat.service.js';
 
 export async function chatRoutes(app: FastifyInstance): Promise<void> {
-  app.post<{ Body: ChatBody }>(
+  app.withTypeProvider<ZodTypeProvider>().post(
     '/api/chat',
     {
       schema: {

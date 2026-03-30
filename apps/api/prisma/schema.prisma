@@ -14,7 +14,6 @@ model Recipe {
   prepTime    Int?     @map("prep_time")
   ingredients String[]
   ratings     Float
-  cuisine     String   @default("")
   category    String   @default("")
   author      String   @default("")
   image       String   @default("")

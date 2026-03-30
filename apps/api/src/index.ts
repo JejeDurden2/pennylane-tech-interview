@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';
 import { registerPlugins } from './plugins/index.js';
@@ -6,6 +7,8 @@ import { chatRoutes } from './chat/index.js';
 import { recipeRoutes } from './recipe/index.js';
 
 const app = Fastify({ logger });
+app.setValidatorCompiler(validatorCompiler);
+app.setSerializerCompiler(serializerCompiler);
 
 app.get('/health', async () => {
   return { status: 'ok' };

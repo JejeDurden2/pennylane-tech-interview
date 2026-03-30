@@ -60,7 +60,6 @@ export async function searchRecipes(
 ): Promise<SearchResponse> {
   const { ingredients, maxTime, category, minRating, maxResults = DEFAULT_MAX_RESULTS } = params;
 
-  // Build Prisma where clause
   const conditions: Prisma.RecipeWhereInput[] = [];
 
   if (category) {
@@ -81,7 +80,6 @@ export async function searchRecipes(
 
   log.info({ where, ingredients, maxTime, maxResults }, 'searching recipes');
 
-  // Fetch ranking pool
   let recipes = await prisma.recipe.findMany({
     where,
     orderBy: { ratings: 'desc' },
@@ -96,7 +94,6 @@ export async function searchRecipes(
     });
   }
 
-  // In-memory ingredient matching and scoring
   const hasIngredients = ingredients !== undefined && ingredients.length > 0;
 
   const scored: ScoredResult[] = [];
@@ -105,7 +102,6 @@ export async function searchRecipes(
     if (hasIngredients) {
       const match = computeIngredientMatch(recipe.ingredients, ingredients);
 
-      // Skip recipes with zero matches when user provided ingredients
       if (match.matched.length === 0) continue;
 
       const simplicity = Math.max(0, 10 - recipe.ingredients.length) / 10;
@@ -137,21 +133,20 @@ export async function searchRecipes(
 
   const totalMatches = scored.length;
 
-  // Sort by score descending and take top results
   scored.sort((a, b) => b.score - a.score);
   const topResults = scored.slice(0, maxResults);
 
   log.info({ totalMatches, returned: topResults.length }, 'search complete');
 
-  const results: SearchResult[] = topResults.map((s) => ({
-    id: s.recipe.id,
-    title: s.recipe.title,
-    category: s.recipe.category,
-    totalTime: formatTotalTime(s.recipe.cookTime, s.recipe.prepTime),
-    rating: s.recipe.ratings,
-    matchedIngredients: s.matchedIngredients,
-    missingIngredients: s.missingIngredients,
-    coverage: Math.round(s.coverage * 100) / 100,
+  const results: SearchResult[] = topResults.map((entry) => ({
+    id: entry.recipe.id,
+    title: entry.recipe.title,
+    category: entry.recipe.category,
+    totalTime: formatTotalTime(entry.recipe.cookTime, entry.recipe.prepTime),
+    rating: entry.recipe.ratings,
+    matchedIngredients: entry.matchedIngredients,
+    missingIngredients: entry.missingIngredients,
+    coverage: Math.round(entry.coverage * 100) / 100,
   }));
 
   return { results, totalMatches };

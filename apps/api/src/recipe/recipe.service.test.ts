@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { FastifyBaseLogger } from 'fastify';
 import { searchRecipes, getRecipeById } from './recipe.service.js';
-import { NotFoundError } from '../lib/errors.js';
 
 const mockLogger = {
   info: vi.fn(),
@@ -23,7 +22,6 @@ interface MockRecipe {
   prepTime: number | null;
   ingredients: string[];
   ratings: number;
-  cuisine: string;
   category: string;
   author: string;
   image: string;
@@ -46,7 +44,6 @@ function makeRecipe(overrides: Partial<MockRecipe> & { id: number; title: string
     prepTime: 5,
     ingredients: [],
     ratings: 4.0,
-    cuisine: '',
     category: 'Dinner',
     author: 'Chef',
     image: 'https://example.com/img.jpg',
@@ -400,7 +397,11 @@ describe('getRecipeById', () => {
   it('throws NotFoundError when recipe does not exist', async () => {
     const prisma = createMockPrisma([]);
 
-    await expect(getRecipeById(999, prisma, mockLogger)).rejects.toThrow(NotFoundError);
-    await expect(getRecipeById(999, prisma, mockLogger)).rejects.toThrow('Recipe 999 not found');
+    await expect(getRecipeById(999, prisma, mockLogger)).rejects.toThrow(
+      expect.objectContaining({
+        name: 'NotFoundError',
+        message: 'Recipe 999 not found',
+      }),
+    );
   });
 });

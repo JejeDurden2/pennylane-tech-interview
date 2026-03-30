@@ -6,7 +6,6 @@ export interface SearchParams {
   maxResults?: number;
 }
 
-/** Optimized for LLM consumption */
 export interface SearchResult {
   id: number;
   title: string;

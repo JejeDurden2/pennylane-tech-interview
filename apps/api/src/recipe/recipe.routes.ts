@@ -1,24 +1,25 @@
-import { Type, Static } from '@sinclair/typebox';
+import { z } from 'zod';
 import { FastifyInstance } from 'fastify';
+import { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { getRecipeById } from './recipe.service.js';
 
-const RecipeParamsSchema = Type.Object({
-  id: Type.Number(),
+const RecipeParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
 });
 
-const RecipeResponseSchema = Type.Object({
-  id: Type.Number(),
-  title: Type.String(),
-  ingredients: Type.Array(Type.String()),
-  cookTime: Type.Union([Type.Number(), Type.Null()]),
-  prepTime: Type.Union([Type.Number(), Type.Null()]),
-  rating: Type.Number(),
-  category: Type.String(),
-  image: Type.String(),
+const RecipeResponseSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  ingredients: z.array(z.string()),
+  cookTime: z.number().nullable(),
+  prepTime: z.number().nullable(),
+  rating: z.number(),
+  category: z.string(),
+  image: z.string(),
 });
 
 export async function recipeRoutes(app: FastifyInstance): Promise<void> {
-  app.get<{ Params: Static<typeof RecipeParamsSchema> }>(
+  app.withTypeProvider<ZodTypeProvider>().get(
     '/api/recipes/:id',
     {
       schema: {

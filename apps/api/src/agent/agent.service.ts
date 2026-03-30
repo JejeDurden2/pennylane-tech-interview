@@ -53,11 +53,91 @@ function advancePoolAndBuildResponse(
   const available = getAvailablePool(context);
   const nextBatch = available.slice(0, TOP_RECIPES);
 
-  for (const r of nextBatch) {
-    context.shownRecipeIds.push(r.id);
+  for (const recipe of nextBatch) {
+    context.shownRecipeIds.push(recipe.id);
   }
 
   return { reply, recipes: nextBatch };
+}
+
+export function parseToolArguments(args: unknown, toolName: string, log: FastifyBaseLogger): unknown {
+  if (typeof args === 'string') {
+    try {
+      return JSON.parse(args);
+    } catch (err) {
+      log.warn({ toolName, args, err: extractErrorMessage(err) }, 'malformed tool arguments JSON');
+      return {};
+    }
+  }
+  return args;
+}
+
+export function handleUpdateContext(rawParams: unknown, context: ConversationContext, log: FastifyBaseLogger): { acknowledged: true } {
+  const params = updateContextParams.parse(rawParams);
+  log.info({ tool: 'update_context', params }, 'updating context');
+
+  if (params.rejectRecipeIds) {
+    for (const id of params.rejectRecipeIds) {
+      if (!context.rejectedRecipeIds.includes(id)) {
+        context.rejectedRecipeIds.push(id);
+      }
+    }
+  }
+
+  if (params.clearIngredients) {
+    context.ingredients = [];
+    context.constraints = {};
+    context.rejectedRecipeIds = [];
+    context.shownRecipeIds = [];
+    context.lastRecipePool = [];
+  }
+
+  return { acknowledged: true };
+}
+
+export function updateContextFromSearch(rawParams: unknown, context: ConversationContext): void {
+  const params = searchRecipesParams.parse(rawParams);
+
+  if (params.ingredients) {
+    for (const ing of params.ingredients) {
+      const lower = ing.toLowerCase();
+      if (!context.ingredients.includes(lower)) {
+        context.ingredients.push(lower);
+      }
+    }
+  }
+  if (params.maxTime !== undefined) {
+    context.constraints.maxTime = params.maxTime;
+  }
+  if (params.category !== undefined) {
+    context.constraints.category = params.category;
+  }
+  if (params.minRating !== undefined) {
+    context.constraints.minRating = params.minRating;
+  }
+}
+
+async function executeToolWithRetry(
+  toolName: string,
+  rawParams: unknown,
+  prisma: PrismaClient,
+  log: FastifyBaseLogger,
+): Promise<unknown> {
+  let retries = 0;
+
+  while (retries <= MAX_RETRIES) {
+    try {
+      return await executeTool(toolName, rawParams, prisma, log);
+    } catch (err) {
+      retries++;
+      const msg = extractErrorMessage(err);
+      log.warn({ toolName, retries, err: msg }, 'tool execution failed');
+
+      if (retries > MAX_RETRIES) {
+        return { error: `Tool ${toolName} failed: ${msg}` };
+      }
+    }
+  }
 }
 
 export async function runAgent(
@@ -102,80 +182,24 @@ export async function runAgent(
       if (toolCallCount > MAX_TOOL_CALLS) break;
 
       const toolName = toolCall.function.name;
+      const rawParams = parseToolArguments(toolCall.function.arguments, toolName, log);
 
-      let rawParams: unknown;
-      const args = toolCall.function.arguments;
-      if (typeof args === 'string') {
-        try {
-          rawParams = JSON.parse(args);
-        } catch (err) {
-          log.warn({ toolName, args, err: extractErrorMessage(err) }, 'malformed tool arguments JSON');
-          rawParams = {};
-        }
-      } else {
-        rawParams = args;
-      }
+      let result: unknown;
 
-      let result: unknown = null;
-
-      // update_context is handled inline (not via executeTool) because it mutates
-      // session state only — no DB or external calls, no retry logic needed.
+      // update_context is handled inline — it mutates session state only, no DB or retry needed.
       if (toolName === 'update_context') {
-        const params = updateContextParams.parse(rawParams);
-        log.info({ tool: toolName, params }, 'updating context');
-        if (params.rejectRecipeIds) {
-          for (const id of params.rejectRecipeIds) {
-            if (!context.rejectedRecipeIds.includes(id)) {
-              context.rejectedRecipeIds.push(id);
-            }
-          }
-        }
-        if (params.clearIngredients) {
-          context.ingredients = [];
-          context.constraints = {};
-          context.rejectedRecipeIds = [];
-          context.shownRecipeIds = [];
-          context.lastRecipePool = [];
-        }
-        result = { acknowledged: true };
+        result = handleUpdateContext(rawParams, context, log);
       } else {
-        let retries = 0;
+        result = await executeToolWithRetry(toolName, rawParams, prisma, log);
 
-        while (retries <= MAX_RETRIES) {
-          try {
-            result = await executeTool(toolName, rawParams, prisma, log);
+        const isSearchResult = toolName === 'search_recipes'
+          && result !== null
+          && typeof result === 'object'
+          && 'results' in result;
 
-            if (toolName === 'search_recipes' && result !== null) {
-              lastSearchResponse = result as SearchResponse; // executeTool returns SearchResponse for this tool
-              const params = searchRecipesParams.parse(rawParams);
-              if (params.ingredients) {
-                for (const ing of params.ingredients) {
-                  const lower = ing.toLowerCase();
-                  if (!context.ingredients.includes(lower)) {
-                    context.ingredients.push(lower);
-                  }
-                }
-              }
-              if (params.maxTime !== undefined) {
-                context.constraints.maxTime = params.maxTime;
-              }
-              if (params.category !== undefined) {
-                context.constraints.category = params.category;
-              }
-              if (params.minRating !== undefined) {
-                context.constraints.minRating = params.minRating;
-              }
-            }
-            break;
-          } catch (err) {
-            retries++;
-            const msg = extractErrorMessage(err);
-            log.warn({ toolName, retries, err: msg }, 'tool execution failed');
-
-            if (retries > MAX_RETRIES) {
-              result = { error: `Tool ${toolName} failed: ${msg}` };
-            }
-          }
+        if (isSearchResult) {
+          lastSearchResponse = result as SearchResponse;
+          updateContextFromSearch(rawParams, context);
         }
       }
 
