@@ -112,12 +112,8 @@ describe('searchRecipes', () => {
     const where = findManyCall.where as { AND?: Array<Record<string, unknown>> };
     expect(where.AND).toEqual(
       expect.arrayContaining([
-        {
-          OR: [
-            { ingredientsText: { contains: 'egg', mode: 'insensitive' } },
-            { ingredientsText: { contains: 'potato', mode: 'insensitive' } },
-          ],
-        },
+        { ingredientsText: { contains: 'egg', mode: 'insensitive' } },
+        { ingredientsText: { contains: 'potato', mode: 'insensitive' } },
       ]),
     );
   });
