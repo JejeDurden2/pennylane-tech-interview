@@ -36,6 +36,7 @@ async function main() {
       cookTime: r.cook_time > 0 ? r.cook_time : null,
       prepTime: r.prep_time > 0 ? r.prep_time : null,
       ingredients: r.ingredients,
+      ingredientsText: r.ingredients.join('|||').toLowerCase(),
       ratings: r.ratings,
       category: r.category ?? '',
       author: r.author ?? '',

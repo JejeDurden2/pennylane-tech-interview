@@ -93,3 +93,30 @@ For each tool, briefly explain:
 
 Note: While AI can be a valuable assistant, interviewers will assess your ability to understand the entire codebase, explain key technical choices, and effectively answer technical questions about improvements. We expect candidates to use AI as a supportive tool rather than having it generate the complete solution. AI should supplement your coding process, not replace your critical thinking and hands-on development work.
 </details>
+
+---
+
+## AI Usage
+
+### Tools used
+
+**Claude Code (Anthropic)** — AI coding assistant used throughout the project as a pair-programming partner.
+
+### What I used it for
+
+| Area | How AI assisted | My contribution |
+|------|----------------|-----------------|
+| **Architecture & design** | Bounced ideas for monorepo layout, API contract, and ranking strategy | All architectural decisions (Fastify over Express, conversational agent approach, pool strategy, UI Flow, optimizations) were mine based on experience with similar systems |
+| **Scaffolding** | Generated boilerplate: Fastify plugin structure, Prisma schema, Next.js app router setup | Reviewed and restructured every file to match my coding standards (strict TS, Pino logging, error classes) |
+| **Search & ranking logic** | Helped draft the SQL ingredient-matching query and ranking formula | I designed the ranking criteria and iterated on edge cases |
+| **Agent orchestration** | Assisted with Mistral AI SDK integration and tool-use loop | I defined the system prompt, tool schemas, context-tracking strategy, and refinement behavior |
+| **Testing** | Generated unit and e2e tests | I defined the test strategy and expectations |
+| **Frontend** | Generated most of the code — components, API wiring, styling | I simply decided the global architecture and UX flow |
+
+### How I validated AI-generated code
+
+- **Read every line.** No AI output was merged without me understanding it fully.
+- **Strict TypeScript.** The project runs in strict mode with no `any`, no `@ts-ignore`, no unchecked casts — the compiler catches AI hallucinations.
+- **Tests.** Every service has unit tests. LLM behavior is covered by evals that assert on tool calls. CI runs lint + typecheck + test on every commit.
+- **Manual testing.** Every feature was tested end-to-end in the browser against a real PostgreSQL database before being committed.
+- **Iterative refinement.** AI output was often a starting point that I reshaped significantly — restructuring logic, renaming for clarity, removing over-engineering, and enforcing project conventions defined in .claude/rules.

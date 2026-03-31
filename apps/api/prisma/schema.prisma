@@ -8,15 +8,16 @@ datasource db {
 }
 
 model Recipe {
-  id          Int      @id @default(autoincrement())
-  title       String
-  cookTime    Int?     @map("cook_time")
-  prepTime    Int?     @map("prep_time")
-  ingredients String[]
-  ratings     Float
-  category    String   @default("")
-  author      String   @default("")
-  image       String   @default("")
+  id              Int      @id @default(autoincrement())
+  title           String
+  cookTime        Int?     @map("cook_time")
+  prepTime        Int?     @map("prep_time")
+  ingredients     String[]
+  ingredientsText String   @default("") @map("ingredients_text")
+  ratings         Float
+  category        String   @default("")
+  author          String   @default("")
+  image           String   @default("")
 
   @@index([category, ratings(sort: Desc)])
   @@index([ratings(sort: Desc)])

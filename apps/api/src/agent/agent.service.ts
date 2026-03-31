@@ -21,12 +21,13 @@ async function callMistral(
   messages: ChatCompletionRequestMessage[],
   log: FastifyBaseLogger,
   tools?: typeof toolDefinitions,
+  toolChoice?: 'any' | 'auto',
 ) {
   try {
     return await client.chat.complete({
       model: MODEL,
       messages,
-      ...(tools ? { tools } : {}),
+      ...(tools ? { tools, toolChoice: toolChoice ?? 'auto' } : {}),
     });
   } catch (err) {
     const msg = extractErrorMessage(err);
@@ -47,7 +48,6 @@ function advancePoolAndBuildResponse(
 ): AgentResponse {
   if (lastSearchResponse) {
     context.lastRecipePool = lastSearchResponse.results;
-    context.shownRecipeIds = []; // New pool — reset shown tracking
   }
 
   const available = getAvailablePool(context);
@@ -157,7 +157,13 @@ export async function runAgent(
   let lastSearchResponse: SearchResponse | null = null;
 
   while (toolCallCount < MAX_TOOL_CALLS) {
-    const response = await callMistral(messages, log, toolDefinitions);
+    // Force a tool call on the first LLM turn when no recipe pool exists yet.
+    // This prevents the model from skipping search_recipes and replying with
+    // text like "I couldn't find anything" without ever querying the database.
+    const toolChoice = toolCallCount === 0 && context.lastRecipePool.length === 0
+      ? 'any' as const
+      : 'auto' as const;
+    const response = await callMistral(messages, log, toolDefinitions, toolChoice);
 
     const choice = response.choices?.[0];
     if (!choice) {

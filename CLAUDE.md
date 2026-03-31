@@ -4,7 +4,7 @@
 
 A conversational recipe search agent. Users describe what ingredients they have at home via a chat interface, and an AI agent finds the most relevant recipes from a 10k recipe database.
 
-PRDs and design rationale: @docs/prd-01-conversational-search.md, @docs/prd-02-recipe-ranking.md, @docs/prd-03-conversation-refinement.md
+User stories: @docs/user-story.md
 
 ## Architecture
 

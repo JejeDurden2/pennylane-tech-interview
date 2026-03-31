@@ -21,6 +21,7 @@ interface MockRecipe {
   cookTime: number | null;
   prepTime: number | null;
   ingredients: string[];
+  ingredientsText: string;
   ratings: number;
   category: string;
   author: string;
@@ -39,10 +40,12 @@ function createMockPrisma(recipes: MockRecipe[]) {
 }
 
 function makeRecipe(overrides: Partial<MockRecipe> & { id: number; title: string }): MockRecipe {
+  const ingredients = overrides.ingredients ?? [];
   return {
     cookTime: 10,
     prepTime: 5,
-    ingredients: [],
+    ingredients,
+    ingredientsText: ingredients.join('|||').toLowerCase(),
     ratings: 4.0,
     category: 'Dinner',
     author: 'Chef',
@@ -89,6 +92,34 @@ describe('searchRecipes', () => {
     expect(result.results[1]!.id).toBe(2);
     // 2/3 = 0.67, 2/10 = 0.2
     expect(result.results[0]!.coverage).toBeGreaterThan(result.results[1]!.coverage);
+  });
+
+  it('filters by ingredients at the database level', async () => {
+    const recipe = makeRecipe({
+      id: 1,
+      title: 'Egg Potato Bake',
+      ingredients: ['2 eggs', '3 potatoes, diced', '1 cup cheese'],
+    });
+
+    const prisma = createMockPrisma([recipe]);
+    await searchRecipes(
+      { ingredients: ['egg', 'potato'] },
+      prisma,
+      mockLogger,
+    );
+
+    const findManyCall = vi.mocked(prisma.recipe.findMany).mock.calls[0]![0]!;
+    const where = findManyCall.where as { AND?: Array<Record<string, unknown>> };
+    expect(where.AND).toEqual(
+      expect.arrayContaining([
+        {
+          OR: [
+            { ingredientsText: { contains: 'egg', mode: 'insensitive' } },
+            { ingredientsText: { contains: 'potato', mode: 'insensitive' } },
+          ],
+        },
+      ]),
+    );
   });
 
   it('filters by category — only matching recipes returned', async () => {

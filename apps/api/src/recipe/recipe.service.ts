@@ -75,6 +75,14 @@ export async function searchRecipes(
     conditions.push({ prepTime: { not: null } });
   }
 
+  if (ingredients !== undefined && ingredients.length > 0) {
+    conditions.push({
+      OR: ingredients.map((ing) => ({
+        ingredientsText: { contains: ing, mode: 'insensitive' as const },
+      })),
+    });
+  }
+
   const where: Prisma.RecipeWhereInput =
     conditions.length > 0 ? { AND: conditions } : {};
 
